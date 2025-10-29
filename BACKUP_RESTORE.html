@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Backup & Restore - Notion Clone</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #1d4ed8;
+        }
+        button.danger {
+            background: #dc2626;
+        }
+        button.danger:hover {
+            background: #b91c1c;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            font-family: monospace;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+        .success {
+            background: #10b981;
+            color: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+            display: none;
+        }
+        .info {
+            background: #3b82f6;
+            color: white;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 Backup & Restore - Notion Clone</h1>
+        
+        <div class="info">
+            <strong>Use esta página para fazer backup dos seus dados antes de exportar o projeto</strong>
+        </div>
+
+        <h2>📦 Exportar Dados</h2>
+        <p>Clique no botão abaixo para exportar todos os seus dados (páginas, databases, conteúdo):</p>
+        <button onclick="exportData()">💾 Exportar Dados</button>
+        <button onclick="downloadBackup()">⬇️ Download Backup JSON</button>
+        
+        <div id="exportSuccess" class="success">
+            ✅ Dados exportados! Copie o JSON abaixo ou clique em "Download Backup JSON"
+        </div>
+        
+        <textarea id="exportData" placeholder="Os dados exportados aparecerão aqui..."></textarea>
+
+        <hr style="margin: 30px 0;">
+
+        <h2>📥 Importar Dados</h2>
+        <p>Cole o JSON do backup abaixo e clique em "Importar":</p>
+        <textarea id="importData" placeholder='Cole aqui o JSON do backup (ex: {"pages": [...], ...})'></textarea>
+        <button onclick="importData()">📥 Importar Dados</button>
+        <button onclick="clearData()" class="danger">🗑️ Limpar Todos os Dados</button>
+        
+        <div id="importSuccess" class="success">
+            ✅ Dados importados com sucesso! Recarregue a página.
+        </div>
+
+        <hr style="margin: 30px 0;">
+
+        <h2>ℹ️ Informações</h2>
+        <ul>
+            <li><strong>Chave do localStorage:</strong> <code>notion-clone-storage</code></li>
+            <li><strong>Tamanho atual:</strong> <span id="dataSize">Calculando...</span></li>
+            <li><strong>Última atualização:</strong> <span id="lastUpdate">-</span></li>
+        </ul>
+    </div>
+
+    <script>
+        function exportData() {
+            const data = localStorage.getItem('notion-clone-storage');
+            if (data) {
+                document.getElementById('exportData').value = data;
+                document.getElementById('exportSuccess').style.display = 'block';
+                updateInfo();
+            } else {
+                alert('Nenhum dado encontrado no localStorage!');
+            }
+        }
+
+        function downloadBackup() {
+            const data = localStorage.getItem('notion-clone-storage');
+            if (!data) {
+                alert('Nenhum dado para exportar! Crie algumas páginas primeiro.');
+                return;
+            }
+            
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `notion-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importData() {
+            const data = document.getElementById('importData').value.trim();
+            if (!data) {
+                alert('Cole o JSON do backup primeiro!');
+                return;
+            }
+            
+            try {
+                JSON.parse(data);
+                localStorage.setItem('notion-clone-storage', data);
+                document.getElementById('importSuccess').style.display = 'block';
+                updateInfo();
+                setTimeout(() => {
+                    if (confirm('Dados importados! Deseja recarregar a página agora?')) {
+                        window.location.reload();
+                    }
+                }, 500);
+            } catch (e) {
+                alert('JSON inválido! Verifique o formato dos dados.');
+                console.error(e);
+            }
+        }
+
+        function clearData() {
+            if (confirm('⚠️ ATENÇÃO: Isso irá apagar TODOS os seus dados! Tem certeza?')) {
+                if (confirm('Última confirmação: Realmente deseja apagar tudo?')) {
+                    localStorage.removeItem('notion-clone-storage');
+                    alert('Todos os dados foram apagados. Recarregue a página.');
+                    updateInfo();
+                }
+            }
+        }
+
+        function updateInfo() {
+            const data = localStorage.getItem('notion-clone-storage');
+            if (data) {
+                const sizeInBytes = new Blob([data]).size;
+                const sizeInKB = (sizeInBytes / 1024).toFixed(2);
+                document.getElementById('dataSize').textContent = `${sizeInKB} KB`;
+                
+                try {
+                    const parsed = JSON.parse(data);
+                    const state = parsed.state || parsed;
+                    const pageCount = state.pages?.length || 0;
+                    const dbCount = state.databases?.length || 0;
+                    document.getElementById('lastUpdate').textContent = 
+                        `${pageCount} páginas, ${dbCount} databases`;
+                } catch (e) {
+                    document.getElementById('lastUpdate').textContent = 'Erro ao ler dados';
+                }
+            } else {
+                document.getElementById('dataSize').textContent = '0 KB (vazio)';
+                document.getElementById('lastUpdate').textContent = 'Nenhum dado';
+            }
+        }
+
+        updateInfo();
+    </script>
+</body>
+</html>
